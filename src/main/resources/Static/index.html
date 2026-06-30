@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Araç Koordinat Otomasyonu</title>
+    <style>
+        body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #f4f7f6; margin: 0; }
+        .container { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; width: 450px; }
+        .drop-zone { border: 2px dashed #007bff; border-radius: 5px; padding: 40px; cursor: pointer; color: #007bff; background: #e9f3ff; transition: 0.3s; }
+        .drop-zone.dragover { background: #bce0ff; }
+        .btn { margin-top: 15px; background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; width: 100%; font-size: 16px; display: none; }
+        .btn:hover { background: #0056b3; }
+
+        /* Dinamik Bildirim Kutuları */
+        .alert { margin-top: 15px; padding: 12px; border-radius: 5px; font-weight: bold; font-size: 14px; text-align: left; word-break: break-all; }
+        .alert-success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Araç Bilgi Sistemi</h2>
+    <p>Kordinat.txt dosyasını aşağıdaki alana sürükleyip bırakın</p>
+
+    <form id="uploadForm" th:action="@{/upload}" method="post" enctype="multipart/form-data">
+        <div id="dropZone" class="drop-zone">
+            Dosyayı buraya sürükleyin veya tıklayarak seçin
+            <input type="file" name="file" id="fileInput" style="display: none;" accept=".txt"/>
+        </div>
+        <div id="fileName" style="margin-top: 10px; font-weight: bold; color: #555;"></div>
+        <button type="submit" id="submitBtn" class="btn">Veritabanına Kaydet</button>
+    </form>
+
+    <div class="alert alert-success" th:if="${status == 'success'}" th:text="${işlem başarılı}"></div>
+
+    <div class="alert alert-error" th:if="${status == 'error'}" th:text="${Hata aldınız.}"></div>
+</div>
+
+<script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const submitBtn = document.getElementById('submitBtn');
+    const fileNameDiv = document.getElementById('fileName');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => handleFiles(fileInput.files));
+
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        fileInput.files = e.dataTransfer.files;
+        handleFiles(e.dataTransfer.files);
+    });
+
+    function handleFiles(files) {
+        if(files.length > 0) {
+            fileNameDiv.innerText = "Seçilen Dosya: " + files[0].name;
+            submitBtn.style.display = "block";
+        }
+    }
+</script>
+</body>
+</html>
