@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MDursun Bilişim - Yönetim Paneli & Harita</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { display: flex; height: 100vh; background-color: #f4f7fc; overflow: hidden; }
+
+        /* Yan Menü (Sidebar) */
+        .sidebar {
+            width: 320px;
+            min-width: 320px;
+            background-color: #1a202c;
+            color: white;
+            padding: 30px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 10;
+            box-shadow: 4px 0 10px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            height: 100vh;
+        }
+        .sidebar h2 { font-size: 22px; font-weight: 700; border-bottom: 1px solid #2d3748; padding-bottom: 15px; color: #4A6CF7; }
+        .user-info { font-size: 14px; color: #a0aec0; }
+
+        /* Sürükle Bırak Alanı (Drag & Drop) */
+        .drop-zone {
+            border: 2px dashed #4A6CF7; border-radius: 12px; padding: 25px 20px; text-align: center;
+            color: #a0aec0; cursor: pointer; transition: all 0.3s ease; background: #2d3748;
+        }
+        .drop-zone.drag-over { background: #3d4a5d; border-color: #00f2fe; color: white; }
+        .drop-zone p { font-size: 13px; margin-top: 8px; }
+
+        /* Ana Harita Alanı */
+        .main-content { flex: 1; height: 100vh; position: relative; }
+        #map { width: 100%; height: 100%; }
+
+        .logout-btn {
+            margin-top: 20px; padding: 12px; background-color: #e53e3e; border: none;
+            color: white; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .logout-btn:hover { background-color: #c53030; }
+
+        #status-msg { font-size: 13px; text-align: center; margin-top: 5px; font-weight: 500; }
+        .refresh-btn { padding: 10px; background-color: #4A6CF7; border: none; color: white; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.3s; margin-top: 5px; }
+        .refresh-btn:hover { background-color: #3554d1; }
+
+        /* Ortak Giriş Alanları */
+        .input-field { width: 100%; padding: 10px; margin-top: 8px; border: 1px solid #2d3748; border-radius: 6px; box-sizing: border-box; font-size: 14px; background: #2d3748; color: white; border: none; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>MDursun Bilişim</h2>
+    <div class="user-info">
+        <p>Giriş Yapan: <strong id="lbl-username">...</strong></p>
+        <p>Yetki: <span id="lbl-role" style="color: #4A6CF7;">...</span></p>
+    </div>
+
+    <!-- 1. Dosya Yükleme Alanı -->
+    <div id="upload-section">
+        <h3 style="font-size: 15px; margin-bottom: 10px; color: #cbd5e1;">Koordinat Yükle (.txt)</h3>
+        <div class="drop-zone" id="drop-zone">
+            <span style="font-size: 24px;">📂</span>
+            <p>Dosyayı buraya sürükleyin veya tıklayın</p>
+            <input type="file" id="file-input" accept=".txt" style="display: none;">
+        </div>
+        <div id="status-msg"></div>
+    </div>
+
+    <!-- SADECE ADMIN İÇİN: KULLANICI SEÇİM VE FİLTRELEME ALANI -->
+    <div id="admin-filter-section" style="display: none; border-top: 1px solid #2d3748; padding-top: 15px;">
+        <h3 style="font-size: 15px; margin-bottom: 10px; color: #cbd5e1;">Şoför Filtreleme (Admin)</h3>
+        <label for="user-filter" style="font-size: 12px; color: #a0aec0;">Şoför Seçin:</label>
+        <select id="user-filter" class="input-field" onchange="onUserFilterChange()" style="background: #2d3748; color: white;">
+            <option value="ALL">-- Tüm Rotaları Göster --</option>
+        </select>
+    </div>
+
+    <!-- 2. Rota Gösterim ve Dropdown Seçim Alanı -->
+    <div id="route-section" style="border-top: 1px solid #2d3748; padding-top: 15px;">
+        <h3 style="font-size: 15px; margin-bottom: 10px; color: #cbd5e1;">Rota Gösterimi</h3>
+
+        <label for="route-select" style="font-size: 12px; color: #a0aec0;">Geçmiş Rotalar:</label>
+        <select id="route-select" class="input-field" style="background: #2d3748; color: white;">
+            <option value="">-- En Son Yüklenen Rota --</option>
+        </select>
+
+        <button class="refresh-btn" onclick="loadRouteFromServer()" style="width: 100%;">Rotayı Güncelle / Çiz</button>
+
+        <!-- 📊 DİNAMİK ANALİTİK KARTLARI -->
+        <div id="route-analytics" style="margin-top: 15px; display: none; flex-direction: column; gap: 10px;">
+            <div style="background: #2d3748; padding: 12px; border-radius: 8px; border-left: 4px solid #4A6CF7;">
+                <span style="font-size: 11px; color: #a0aec0; display: block; text-transform: uppercase;">Gidilen Mesafe</span>
+                <strong id="lbl-distance" style="font-size: 16px; color: white;">0.00 km</strong>
+            </div>
+            <div style="background: #2d3748; padding: 12px; border-radius: 8px; border-left: 4px solid #e53e3e;">
+                <span style="font-size: 11px; color: #a0aec0; display: block; text-transform: uppercase;">Harcanan Gider</span>
+                <strong id="lbl-cost" style="font-size: 16px; color: white;">0.00 TL</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- SADECE ADMIN'LERİN GÖRECEĞİ KULLANICI YÖNETİM ALANI -->
+    <div id="admin-panel" style="display: none; border-top: 1px solid #2d3748; padding-top: 15px;">
+        <h3 style="font-size: 15px; margin-bottom: 10px; color: #cbd5e1;">Kullanıcı Yönetimi (Admin)</h3>
+
+        <!-- Yeni Kullanıcı Ekleme Formu -->
+        <div style="background: #2d3748; padding: 12px; border-radius: 8px; margin-bottom: 10px;">
+            <input type="text" id="new-username" placeholder="Kullanıcı Adı" style="width:100%; padding: 8px; margin-bottom: 8px; border-radius: 4px; border: none; background: #1a202c; color: white;">
+            <input type="password" id="new-password" placeholder="Şifre" style="width:100%; padding: 8px; margin-bottom: 8px; border-radius: 4px; border: none; background: #1a202c; color: white;">
+            <select id="new-role" style="width:100%; padding: 8px; margin-bottom: 8px; border-radius: 4px; border: none; background: white; color: black;">
+                <option value="EMPLOYEE">EMPLOYEE (Çalışan)</option>
+                <option value="ADMIN">ADMIN (Yönetici)</option>
+            </select>
+            <button onclick="createNewUser()" style="width: 100%; padding: 8px; background: #28a745; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Kullanıcıyı Kaydet</button>
+        </div>
+        <div id="admin-status-msg" style="font-size: 12px; text-align: center; margin-top: 5px;"></div>
+    </div>
+
+    <button class="logout-btn" onclick="logout()">Güvenli Çıkış</button>
+</div>
+
+<div class="main-content">
+    <div id="map"></div>
+</div>
+
+<script>
+    // Kullanıcı bilgileri ve Yetki Kontrolü
+    document.getElementById("lbl-username").innerText = localStorage.getItem("username") || "Bilinmiyor";
+    const userRole = localStorage.getItem("user_role") || "EMPLOYEE";
+    document.getElementById("lbl-role").innerText = userRole;
+
+    // Admin panellerini görünür yap
+    if (userRole.toUpperCase() === "ADMIN") {
+        document.getElementById("admin-panel").style.display = "block";
+        document.getElementById("admin-filter-section").style.display = "block";
+    }
+
+    function logout() {
+        localStorage.clear();
+        window.location.href = "/index.html";
+    }
+
+    // --- LEAFLET HARİTA KURULUMU ---
+    const map = L.map('map').setView([38.3687, 34.0297], 7);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap katkıcıları'
+    }).addTo(map);
+
+    let markerGroup = L.layerGroup().addTo(map);
+    let routeLine = null;
+    let allRoutesCached = []; // Admin araması ve filtrelemesi için tüm rotaları hafızada tutuyoruz
+
+    // İki coğrafi koordinat arasındaki mesafeyi Haversine formülüyle km olarak hesaplar
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+        const R = 6371; // Dünya'nın yarıçapı (km)
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a =
+            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+    }
+
+    // --- ADMIN İÇİN: SİSTEMDEKİ TÜM ŞOFÖRLERİ ÇEKİP FİLTRE MENÜSÜNE EKLEME ---
+    async function loadUsersToFilter() {
+        if (userRole.toUpperCase() !== "ADMIN") return;
+        const token = localStorage.getItem("jwt_token");
+        const userFilter = document.getElementById("user-filter");
+
+        try {
+            // Backend'den kullanıcıları listelediğimiz bir api çağırıyoruz
+            const response = await fetch('/api/admin/users/list', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (response.ok) {
+                const users = await response.json();
+                userFilter.innerHTML = '<option value="ALL">-- Tüm Rotaları Göster --</option>';
+                users.forEach(user => {
+                    const option = document.createElement("option");
+                    option.value = user.username;
+                    option.text = user.username + " (" + user.role + ")";
+                    userFilter.appendChild(option);
+                });
+            }
+        } catch (error) {
+            console.error("Filtre şoför listesi yükleme hatası:", error);
+        }
+    }
+
+    // --- GEÇMİŞ ROTALARI DROPDOWN MENÜSÜNE YÜKLEME VE FİLTRELEME ---
+    async function loadRoutesToDropdown() {
+        const token = localStorage.getItem("jwt_token");
+        const selectMenu = document.getElementById("route-select");
+        if (!token) return;
+
+        try {
+            const response = await fetch('/api/rotalar', {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (response.ok) {
+                allRoutesCached = await response.json(); // Rotaları hafızaya önbellekliyoruz
+                applyRouteFilter(); // Filtrelemeyi uygulayarak ekrana basıyoruz
+            }
+        } catch (error) {
+            console.error("Rota listesi yükleme hatası:", error);
+        }
+    }
+
+    // Şoför filtresi değiştikçe rotaları yeniden süzüp listeleyen fonksiyon
+    function applyRouteFilter() {
+        const selectMenu = document.getElementById("route-select");
+        const selectedUser = document.getElementById("user-filter") ? document.getElementById("user-filter").value : "ALL";
+
+        selectMenu.innerHTML = '<option value="">-- En Son Yüklenen Rota --</option>';
+
+        if (allRoutesCached && allRoutesCached.length > 0) {
+            allRoutesCached.forEach(route => {
+                const session = route[0];
+                const plaka = route[1] || "Bilinmeyen Plaka";
+                const tarihHam = route[2] || "Tarih Yok";
+                const routeOwner = route[3] || ""; // Admin için rotayı yükleyen şoför adı
+
+                // Admin belirli bir şoförü seçtiyse, sadece o şoförün rotalarını göster
+                if (selectedUser !== "ALL" && routeOwner !== selectedUser) {
+                    return;
+                }
+
+                const ekBilgi = routeOwner ? " (" + routeOwner + ")" : "";
+
+                let tarihStr = tarihHam;
+                if (tarihHam !== "Tarih Yok") {
+                    try {
+                        tarihStr = new Date(tarihHam).toLocaleString('tr-TR');
+                    } catch (e) {
+                        tarihStr = tarihHam;
+                    }
+                }
+
+                if (session) {
+                    const option = document.createElement("option");
+                    option.value = session;
+                    option.text = plaka + " - " + tarihStr + ekBilgi;
+                    selectMenu.appendChild(option);
+                }
+            });
+        }
+    }
+
+    function onUserFilterChange() {
+        applyRouteFilter();
+    }
+
+    // --- SUNUCUDAN SEÇİLEN VEYA EN GÜNCEL ROTAYI ÇİZME ---
+    async function loadRouteFromServer() {
+        const token = localStorage.getItem("jwt_token");
+        const selectedSession = document.getElementById("route-select").value;
+
+        if (!token) {
+            console.error("Hafızada JWT token bulunamadı, login sayfasına yönlendiriliyorsunuz.");
+            window.location.href = "/index.html";
+            return;
+        }
+
+        try {
+            let url = '/api/koordinatlar';
+            if (selectedSession) {
+                url += '?sessionId=' + selectedSession;
+            }
+
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (response.ok) {
+                const coordinates = await response.json();
+                console.log("Çizilecek Rota Verisi:", coordinates);
+
+                markerGroup.clearLayers();
+                if (routeLine) { map.removeLayer(routeLine); }
+
+                if (!coordinates || coordinates.length === 0) {
+                    console.warn("Veritabanında henüz çizilecek koordinat bulunamadı!");
+                    document.getElementById("route-analytics").style.display = "none";
+                    return;
+                }
+
+                const latLngs = [];
+
+                coordinates.forEach((coord, index) => {
+                    const lat = parseFloat(coord.xKoordinat || coord.xkoordinat || coord.X_kordinat);
+                    const lng = parseFloat(coord.yKoordinat || coord.ykoordinat || coord.Y_kordinat);
+
+                    if (!isNaN(lat) && !isNaN(lng)) {
+                        latLngs.push([lat, lng]);
+
+                        if (index === 0) {
+                            L.marker([lat, lng]).addTo(markerGroup)
+                             .bindPopup("<b>Başlangıç Noktası</b><br>Araç: " + (coord.plaka || "Belirtilmemiş") + "<br>Zaman: " + (coord.dateTime || "Bilinmiyor"))
+                             .openPopup();
+                        } else if (index === coordinates.length - 1) {
+                            L.marker([lat, lng]).addTo(markerGroup)
+                             .bindPopup("<b>Varış Noktası</b><br>Zaman: " + (coord.dateTime || "Bilinmiyor"));
+                        }
+                    }
+                });
+
+                if (latLngs.length > 0) {
+                    routeLine = L.polyline(latLngs, { color: '#4A6CF7', weight: 5, opacity: 0.7 }).addTo(map);
+                    map.fitBounds(routeLine.getBounds());
+
+                    // --- MESAFE VE GİDER HESABI ---
+                    let totalKm = 0;
+                    for (let i = 0; i < latLngs.length - 1; i++) {
+                        totalKm += calculateDistance(
+                            latLngs[i][0], latLngs[i][1],
+                            latLngs[i + 1][0], latLngs[i + 1][1]
+                        );
+                    }
+
+                    const costPerKm = 7;
+                    const totalCost = totalKm * costPerKm;
+
+                    document.getElementById("lbl-distance").innerText = totalKm.toFixed(2) + " km";
+                    document.getElementById("lbl-cost").innerText = totalCost.toFixed(2) + " TL";
+                    document.getElementById("route-analytics").style.display = "flex";
+                } else {
+                    console.error("Çizilebilir geçerli enlem/boylam bulunamadı.");
+                    document.getElementById("route-analytics").style.display = "none";
+                }
+
+            } else if (response.status === 403) {
+                console.error("Oturum yetkiniz bulunmuyor.");
+                alert("Oturum yetkiniz bulunmuyor. Lütfen tekrar giriş yapın.");
+            }
+        } catch (error) {
+            console.error("Harita yükleme hatası:", error);
+        }
+    }
+
+    // Sayfa açıldığında dropdown'ları doldur ve en son rotayı çiz
+    window.onload = () => {
+        loadUsersToFilter();
+        loadRoutesToDropdown();
+        loadRouteFromServer();
+    };
+
+    // --- SÜRÜKLE & BIRAK VE DOSYA YÜKLEME ---
+    const dropZone = document.getElementById("drop-zone");
+    const fileInput = document.getElementById("file-input");
+    const statusMsg = document.getElementById("status-msg");
+
+    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+
+    dropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("drag-over");
+        if (e.dataTransfer.files.length > 0) uploadFile(e.dataTransfer.files[0]);
+    });
+
+    fileInput.addEventListener("change", () => {
+        if (fileInput.files.length > 0) uploadFile(fileInput.files[0]);
+    });
+
+    async function uploadFile(file) {
+        statusMsg.style.color = "#cbd5e1";
+        statusMsg.innerText = "Dosya işleniyor...";
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+            const token = localStorage.getItem("jwt_token");
+            const response = await fetch('/upload', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` },
+                body: formData
+            });
+
+            if (response.ok) {
+                statusMsg.style.color = "#48bb78";
+                statusMsg.innerText = "Başarıyla yüklendi!";
+
+                setTimeout(() => {
+                    loadRoutesToDropdown();
+                    loadRouteFromServer();
+                }, 800);
+            } else {
+                statusMsg.style.color = "#f56565";
+                statusMsg.innerText = "Yükleme hatası oluştu.";
+            }
+        } catch (error) {
+            statusMsg.style.color = "#f56565";
+            statusMsg.innerText = "Bağlantı hatası!";
+        }
+    }
+
+    // --- ADMIN: YENİ KULLANICI EKLEME ---
+    async function createNewUser() {
+        const username = document.getElementById("new-username").value.trim();
+        const password = document.getElementById("new-password").value.trim();
+        const role = document.getElementById("new-role").value;
+        const adminStatus = document.getElementById("admin-status-msg");
+        const token = localStorage.getItem("jwt_token");
+
+        if (!username || !password) {
+            adminStatus.style.color = "#f56565";
+            adminStatus.innerText = "Lütfen tüm alanları doldurun!";
+            return;
+        }
+
+        adminStatus.style.color = "#cbd5e1";
+        adminStatus.innerText = "Kullanıcı oluşturuluyor...";
+
+        try {
+            const response = await fetch('/api/admin/users', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    username: username,
+                    password: password,
+                    role: role
+                })
+            });
+
+            if (response.ok) {
+                adminStatus.style.color = "#48bb78";
+                adminStatus.innerText = "Kullanıcı başarıyla oluşturuldu!";
+                document.getElementById("new-username").value = "";
+                document.getElementById("new-password").value = "";
+                loadUsersToFilter(); // Admin ise filtre listesini de dinamik güncelle
+            } else if (response.status === 403) {
+                adminStatus.style.color = "#f56565";
+                adminStatus.innerText = "Hata: Yetkiniz yetersiz!";
+            } else {
+                adminStatus.style.color = "#f56565";
+                adminStatus.innerText = "Kullanıcı oluşturulamadı.";
+            }
+        } catch (error) {
+            adminStatus.style.color = "#f56565";
+            adminStatus.innerText = "Bağlantı hatası!";
+        }
+    }
+</script>
+</body>
+</html>

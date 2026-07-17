@@ -1,12 +1,15 @@
 package service;
 
 import model.VehicleData;
+import model.User;
 import repository.VehicleRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
 
 @Service
 public class FileService {
@@ -17,9 +20,9 @@ public class FileService {
         this.vehicleRepository = vehicleRepository;
     }
 
-    public int processAndSaveFile(MultipartFile file) throws Exception {
+    public int processAndSaveFile(MultipartFile file, User user) throws Exception {
         int savedCount = 0;
-
+        String sessionId = UUID.randomUUID().toString();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
             String satir;
 
@@ -38,6 +41,8 @@ public class FileService {
                     data.setDateTime(formatliTarih + " " + tarihSaatParcalari[1]);
 
                     data.setPlaka(veriler[3].trim().replace("-", ""));
+                    data.setUser(user);
+                    data.setRouteSession(sessionId);
 
                     vehicleRepository.save(data);
                     savedCount++;

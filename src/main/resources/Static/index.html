@@ -1,66 +1,193 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Araç Koordinat Otomasyonu</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MuhammedD - Araç Takip Sistemi</title>
     <style>
-        body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #f4f7f6; margin: 0; }
-        .container { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; width: 450px; }
-        .drop-zone { border: 2px dashed #007bff; border-radius: 5px; padding: 40px; cursor: pointer; color: #007bff; background: #e9f3ff; transition: 0.3s; }
-        .drop-zone.dragover { background: #bce0ff; }
-        .btn { margin-top: 15px; background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; width: 100%; font-size: 16px; display: none; }
-        .btn:hover { background: #0056b3; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
 
-        /* Dinamik Bildirim Kutuları */
-        .alert { margin-top: 15px; padding: 12px; border-radius: 5px; font-weight: bold; font-size: 14px; text-align: left; word-break: break-all; }
-        .alert-success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
-        .alert-error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        body {
+            height: 100vh;
+            display: flex;
+            background-color: #f4f7fc;
+            overflow: hidden;
+        }
+
+        /* Sol Taraftaki Modern Görsel Alan */
+        .left-panel {
+            flex: 1.2;
+            background: linear-gradient(135deg, #4A6CF7 0%, #1a3a99 100%);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 80px;
+            color: white;
+            overflow: hidden;
+        }
+
+        /* Tasarımdaki Soyut Daire Efektleri */
+        .circle-1 { position: absolute; width: 400px; height: 400px; background: rgba(255,255,255,0.05); border-radius: 50%; bottom: -100px; left: -100px; }
+        .circle-2 { position: absolute; width: 250px; height: 250px; background: linear-gradient(to bottom, rgba(0,242,254,0.2), rgba(79,172,254,0.1)); border-radius: 50%; bottom: 40px; left: 10%; }
+        .circle-3 { position: absolute; width: 80px; height: 80px; background: rgba(0,242,254,0.2); border-radius: 50%; bottom: 25%; left: 4%; }
+
+        .brand-logo { font-size: 20px; font-weight: bold; letter-spacing: 1px; margin-bottom: auto; text-transform: uppercase; }
+        .left-content { margin-bottom: auto; z-index: 2; max-width: 500px; }
+        .left-content p.subtitle { font-size: 16px; color: rgba(255,255,255,0.8); margin-bottom: 12px; font-weight: 300; }
+        .left-content h1 { font-size: 48px; font-weight: 700; line-height: 1.2; }
+
+        /* Sağ Taraftaki Giriş Form Alanı */
+        .right-panel {
+            flex: 1;
+            background: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 60px;
+            position: relative;
+        }
+
+        .login-box { width: 100%; max-width: 400px; }
+        .login-box h2 { font-size: 36px; color: #1a202c; font-weight: 700; margin-bottom: 30px; }
+
+        .input-group { margin-bottom: 22px; }
+        .input-group label { display: block; font-size: 14px; font-weight: 600; color: #4a5568; margin-bottom: 8px; }
+        .input-group input {
+            width: 100%; padding: 14px 20px; border: 1px solid #cbd5e1; border-radius: 30px;
+            font-size: 15px; color: #2d3748; transition: all 0.3s ease; background-color: #fff;
+        }
+        .input-group input:focus { border-color: #4A6CF7; outline: none; box-shadow: 0 0 0 4px rgba(74, 108, 247, 0.1); }
+
+        /* Beni Hatırla Seçeneği */
+        .options-group { display: flex; align-items: center; margin-bottom: 30px; font-size: 14px; color: #718096; }
+        .options-group input { margin-right: 8px; width: 16px; height: 16px; accent-color: #4A6CF7; cursor: pointer; }
+
+        /* Login Butonu */
+        .login-btn {
+            width: 100%; padding: 14px; background: #4A6CF7; border: none; border-radius: 30px;
+            color: white; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(74, 108, 247, 0.2);
+        }
+        .login-btn:hover { background: #3554d1; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(74, 108, 247, 0.3); }
+
+        #error-msg {
+            color: #e53e3e; background: #fff5f5; border: 1px solid #fed7d7;
+            padding: 12px; border-radius: 8px; margin-top: 20px; font-size: 14px;
+            font-weight: 500; text-align: center; display: none;
+        }
+
+        /* Alt Kurumsal Çizgi */
+        .footer-divider { display: flex; align-items: center; text-align: center; color: #cbd5e1; font-size: 12px; margin: 30px 0; }
+        .footer-divider::before, .footer-divider::after { content: ''; flex: 1; border-bottom: 1px solid #e2e8f0; }
+        .footer-divider:not(:empty)::before { margin-right: .5em; }
+        .footer-divider:not(:empty)::after { margin-left: .5em; }
+        .corp-text { text-align: center; font-size: 13px; color: #a0aec0; }
+
+        /* Ekran Boyutu Küçüldüğünde Sol Paneli Gizleme (Mobil Uyum) */
+        @media (max-width: 900px) {
+            .left-panel { display: none; }
+            .right-panel { padding: 40px; }
+        }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <h2>Araç Bilgi Sistemi</h2>
-    <p>Kordinat.txt dosyasını aşağıdaki alana sürükleyip bırakın</p>
+<div class="left-panel">
+    <div class="circle-1"></div>
+    <div class="circle-2"></div>
+    <div class="circle-3"></div>
 
-    <form id="uploadForm" th:action="@{/upload}" method="post" enctype="multipart/form-data">
-        <div id="dropZone" class="drop-zone">
-            Dosyayı buraya sürükleyin veya tıklayarak seçin
-            <input type="file" name="file" id="fileInput" style="display: none;" accept=".txt"/>
+    <div class="brand-logo">Araç Takip A.Ş.</div>
+
+    <div class="left-content">
+        <p class="subtitle">Araç takip uygulamsı</p>
+        <h1>Araçalrınız takibinde.<br>Akıllı kontrol sistemi.</h1>
+    </div>
+</div>
+
+<div class="right-panel">
+    <div class="login-box">
+        <h2>Hoşgeldiniz!</h2>
+
+        <div class="input-group">
+            <label for="username">Kullanıcı Adı</label>
+            <input type="text" id="username" placeholder="Kullanıcı adınızı girin">
         </div>
-        <div id="fileName" style="margin-top: 10px; font-weight: bold; color: #555;"></div>
-        <button type="submit" id="submitBtn" class="btn">Veritabanına Kaydet</button>
-    </form>
 
-    <div class="alert alert-success" th:if="${status == 'success'}" th:text="${işlem başarılı}"></div>
+        <div class="input-group">
+            <label for="password">Şifre</label>
+            <input type="password" id="password" placeholder="Şifrenizi girin">
+        </div>
 
-    <div class="alert alert-error" th:if="${status == 'error'}" th:text="${Hata aldınız.}"></div>
+        <div class="options-group">
+            <input type="checkbox" id="remember">
+            <label for="remember">Beni hatırla</label>
+        </div>
+
+        <button class="login-btn" onclick="handleLogin()">Login</button>
+
+        <div id="error-msg"></div>
+
+        <div class="footer-divider">MDursun Bilişim</div>
+        <p class="corp-text">Co-Location & Harita Servisleri © 2026</p>
+    </div>
 </div>
 
 <script>
-    const dropZone = document.getElementById('dropZone');
-    const fileInput = document.getElementById('fileInput');
-    const submitBtn = document.getElementById('submitBtn');
-    const fileNameDiv = document.getElementById('fileName');
+    async function handleLogin() {
+        const usernameInput = document.getElementById("username").value;
+        const passwordInput = document.getElementById("password").value;
+        const errorDiv = document.getElementById("error-msg");
 
-    dropZone.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', () => handleFiles(fileInput.files));
+        errorDiv.style.display = "none";
 
-    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
-    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-    dropZone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        dropZone.classList.remove('dragover');
-        fileInput.files = e.dataTransfer.files;
-        handleFiles(e.dataTransfer.files);
-    });
+        if (!usernameInput || !passwordInput) {
+            errorDiv.innerText = "Lütfen tüm alanları doldurun!";
+            errorDiv.style.display = "block";
+            return;
+        }
 
-    function handleFiles(files) {
-        if(files.length > 0) {
-            fileNameDiv.innerText = "Seçilen Dosya: " + files[0].name;
-            submitBtn.style.display = "block";
+        try {
+            const response = await fetch('/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: usernameInput,
+                    password: passwordInput
+                })
+            });
+
+            const result = await response.text();
+
+            if (response.ok && result !== "Hatalı Giriş Denemesi!") {
+                localStorage.setItem("jwt_token", result);
+                localStorage.setItem("username", usernameInput);
+
+                try {
+                    const base64Url = result.split('.')[1];
+                    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                    const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+                        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+                    }).join(''));
+
+                    const decoded = JSON.parse(jsonPayload);
+                    localStorage.setItem("user_role", decoded.role || "EMPLOYEE");
+                } catch (e) {
+                    localStorage.setItem("user_role", "EMPLOYEE");
+                }
+
+                window.location.href = "/dashboard.html";
+            } else {
+                errorDiv.innerText = "Kullanıcı adı veya şifre hatalı!";
+                errorDiv.style.display = "block";
+            }
+        } catch (error) {
+            errorDiv.innerText = "Sunucuya bağlanırken hata oluştu!";
+            errorDiv.style.display = "block";
         }
     }
 </script>
+
 </body>
 </html>

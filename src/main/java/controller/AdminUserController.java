@@ -2,46 +2,56 @@ package controller;
 
 import model.User;
 import repository.UserRepository;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-import java.util.Optional;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 
 @RestController
-@RequestMapping("/api/admin/users")
-@CrossOrigin
+@RequestMapping("/api/admin")
 public class AdminUserController {
 
     private final UserRepository userRepository;
-    private final BCryptPasswordEncoder passwordEncoder;
+    private final PasswordEncoder passwordEncoder;
 
-    public AdminUserController(UserRepository userRepository, BCryptPasswordEncoder passwordEncoder) {
+    public AdminUserController(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
-    @PostMapping("/add")
-    public String addUser(@RequestBody User newUser) {
-        if (userRepository.findByUsername(newUser.getUsername()).isPresent()) {
-            return "Hata: Bu kullanıcı adı zaten alınmış!";
+    // Yeni kullanıcı ekleme ucu
+    @PostMapping("/users")
+    public ResponseEntity<?> createNewUser(@RequestBody User newUser) {
+        try {
+            if (newUser.getUsername() == null || newUser.getUsername().trim().isEmpty() ||
+                    newUser.getPassword() == null || newUser.getPassword().trim().isEmpty()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Kullanıcı adı ve şifre boş bırakılamaz!");
+            }
+            if (userRepository.findByUsername(newUser.getUsername().trim()).isPresent()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Bu kullanıcı adı zaten mevcut!");
+            }
+            if (newUser.getRole() == null || newUser.getRole().trim().isEmpty()) {
+                newUser.setRole("EMPLOYEE");
+            } else {
+                newUser.setRole(newUser.getRole().trim().toUpperCase());
+            }
+            newUser.setPassword(passwordEncoder.encode(newUser.getPassword()));
+            newUser.setUsername(newUser.getUsername().trim());
+            userRepository.save(newUser);
+
+            return ResponseEntity.ok("Kullanıcı başarıyla oluşturuldu.");
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Hata: " + e.getMessage());
         }
-
-        newUser.setPassword(passwordEncoder.encode(newUser.getPassword()));
-
-        newUser.setRole(newUser.getRole().toUpperCase());
-        userRepository.save(newUser);
-        return "Kullanıcı başarıyla eklendi! Kullanıcı Adı: " + newUser.getUsername() + ", Rolü: " + newUser.getRole();
     }
-
-    @DeleteMapping("/delete/{id}")
-    public String deleteUser(@PathVariable Long id) {
-        Optional<User> userOpt = userRepository.findById(id);
-
-        if (userOpt.isPresent()) {
-            String username = userOpt.get().getUsername();
-            userRepository.deleteById(id);
-            return "Kullanıcı başarıyla silindi! Silinen: " + username;
+    // AdminUserController.java sınıfı içine ekle:
+    @GetMapping("/users/list")
+    public ResponseEntity<?> listAllUsers() {
+        try {
+            // Sistemdeki tüm kullanıcıları listeler (şoförleri filtreye eklemek için)
+            return ResponseEntity.ok(userRepository.findAll());
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Kullanıcılar listelenemedi: " + e.getMessage());
         }
-
-        return "Hata: Kullanıcı bulunamadı!";
     }
 }

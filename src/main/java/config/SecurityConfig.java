@@ -20,20 +20,27 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
-                .formLogin(form -> form.disable()) // Form ekranını kesin olarak kapattık
+                .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/auth/**").permitAll()
+                        .requestMatchers(
+                                "/auth/**",
+                                "/index.html",
+                                "/dashboard.html",
+                                "/",
+                                "/static/**",
+                                "/favicon.ico"
+                        ).permitAll()
                         .requestMatchers("/api/admin/users/**").hasRole("ADMIN")
-                        .requestMatchers("/upload").hasRole("ADMIN") // Sadece ADMIN dosya yükleyebilir
-                        .requestMatchers("/api/coordinates").hasAnyRole("ADMIN", "EMPLOYEE") // İkisi de görebilir
+                        .requestMatchers("/upload").hasAnyRole("ADMIN", "EMPLOYEE") // Dosya yükleme
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/coordinates").hasAnyRole("ADMIN", "EMPLOYEE") // Harita verileri
+                        .requestMatchers("/api/koordinatlar", "/api/rotalar").authenticated()
                         .anyRequest().authenticated()
                 );
-
         http.addFilterBefore(new JwtFilter(jwtUtil), UsernamePasswordAuthenticationFilter.class);
-
         return http.build();
     }
 }

@@ -21,6 +21,11 @@ public class VehicleData {
 
     @Column(name = "Plaka")
     private String plaka;
+    @ManyToOne
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+    @Column(name = "route_session")
+    private String routeSession;
 
     public VehicleData() {}
 
@@ -34,4 +39,15 @@ public class VehicleData {
     public void setDateTime(String dateTime) { this.dateTime = dateTime; }
     public String getPlaka() { return plaka; }
     public void setPlaka(String plaka) { this.plaka = plaka; }
+
+    public User getUser() {
+        return user;
+    }
+
+    public void setUser(User user) {
+        this.user = user;
+    }
+    public String getRouteSession() { return routeSession; }
+    public void setRouteSession(String routeSession) { this.routeSession = routeSession; }
+
 }
