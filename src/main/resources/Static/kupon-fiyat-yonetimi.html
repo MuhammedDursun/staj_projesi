@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MDursun Bilişim - Kupon & Fiyat Yönetimi</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { display: flex; flex-direction: column; height: 100vh; background-color: #f4f7fc; overflow: hidden; }
+
+        /* NAVBAR STİLLERİ */
+        .navbar { height: 65px; background-color: #1a202c; color: white; display: flex; align-items: center; justify-content: space-between; padding: 0 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); z-index: 100; }
+        .navbar .brand { font-size: 20px; font-weight: 700; color: #4A6CF7; }
+        .nav-links { display: flex; gap: 10px; list-style: none; }
+        .nav-links li a { color: #a0aec0; text-decoration: none; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 6px; }
+        .nav-links li a:hover, .nav-links li a.active { color: white; background-color: #4A6CF7; }
+        .nav-user { display: flex; align-items: center; gap: 15px; font-size: 13px; color: #cbd5e1; }
+        .nav-logout-btn { padding: 7px 14px; background-color: #e53e3e; border: none; color: white; border-radius: 6px; font-weight: 600; cursor: pointer; }
+
+        /* SAYFA YAPISI */
+        .full-page-content { flex: 1; padding: 30px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+        .card-grid { display: flex; gap: 20px; flex-wrap: wrap; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); flex: 1; min-width: 320px; }
+        .page-title { font-size: 18px; font-weight: 700; color: #1a202c; margin-bottom: 15px; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px; }
+
+        /* FORM ELEMANLARI */
+        .input-field { width: 100%; padding: 10px; margin-bottom: 10px; border-radius: 6px; font-size: 14px; background: white; color: #1a202c; border: 1px solid #cbd5e1; }
+        .submit-btn { width: 100%; padding: 10px; background-color: #4A6CF7; border: none; color: white; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 14px; transition: 0.2s; }
+        .submit-btn:hover { opacity: 0.9; }
+
+        /* TABLO STİLİ */
+        .custom-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; margin-top: 10px; }
+        .custom-table th { background-color: #f1f5f9; color: #334155; padding: 10px; font-weight: 600; border-bottom: 2px solid #e2e8f0; }
+        .custom-table td { padding: 10px; color: #475569; border-bottom: 1px solid #f1f5f9; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="brand">MDursun Bilişim</div>
+    <ul class="nav-links">
+        <li><a href="dashboard.html">Harita & Rota Yükleme</a></li>
+        <li><a href="eski-rotalar.html">Eski Rotalar</a></li>
+        <li><a href="kullanici-yonetimi.html">Kullanıcı Yönetimi</a></li>
+        <li><a href="kupon-fiyat-yonetimi.html" class="active">Kupon & Fiyat Yönetimi</a></li>
+    </ul>
+    <div class="nav-user">
+        <span>Giriş Yapan: <strong id="lbl-username">...</strong> (<span id="lbl-role" style="color: #4A6CF7; font-weight: bold;">...</span>)</span>
+        <button class="nav-logout-btn" onclick="logout()">Güvenli Çıkış</button>
+    </div>
+</nav>
+
+<div class="full-page-content">
+
+    <div class="card-grid">
+        <!-- 1. KART: KM BİRİM FİYATI GÜNCELLEME -->
+        <div class="card">
+            <div class="page-title">💰 Birim Fiyat Yönetimi</div>
+            <p style="font-size: 13px; color: #64748b; margin-bottom: 15px;">Sistem genelinde harcanan tutarın hesaplandığı KM başı TL birim fiyatı:</p>
+
+            <label style="font-size: 12px; font-weight: bold; color: #4a5568; display: block; margin-bottom: 5px;">KM Başına Düşen Birim Gider (TL):</label>
+            <input type="number" step="0.5" id="input-cost-per-km" class="input-field" placeholder="Örn: 8.5">
+
+            <button onclick="updateSystemCost()" class="submit-btn">Birim Fiyatı Güncelle</button>
+            <div id="cost-status-msg" style="font-size: 13px; text-align: center; margin-top: 10px;"></div>
+        </div>
+
+        <!-- 2. KART: İNDİRİM KUPONU TANIMLAMA -->
+        <div class="card">
+            <div class="page-title">🎟️ Yeni İndirim Kuponu Tanımla</div>
+
+            <input type="text" id="coupon-code" class="input-field" placeholder="Kupon Kodu (Örn: INDIRIM20)" style="text-transform: uppercase;">
+            <input type="number" id="coupon-percent" class="input-field" placeholder="İndirim Yüzdesi % (Örn: 20)">
+            <input type="number" id="coupon-limit" class="input-field" placeholder="Kullanım Limiti (Kaç Kişi Kullanabilir?)">
+
+            <button onclick="createCoupon()" class="submit-btn" style="background-color: #28a745;">Kuponu Kaydet</button>
+            <div id="coupon-status-msg" style="font-size: 13px; text-align: center; margin-top: 10px;"></div>
+        </div>
+    </div>
+
+    <!-- 3. KART: MEVCUT KUPONLAR LİSTESİ -->
+    <div class="card">
+        <div class="page-title">📋 Sistemdeki Aktif İndirim Kodları</div>
+        <table class="custom-table">
+            <thead>
+            <tr>
+                <th>Kupon Kodu</th>
+                <th>İndirim Oranı</th>
+                <th>Kullanım Durumu</th>
+                <th>Kullanım Limiti</th>
+            </tr>
+            </thead>
+            <tbody id="coupon-table-body">
+            <tr><td colspan="4" style="text-align: center; color: #94a3b8;">Yükleniyor...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+    const userRole = localStorage.getItem("user_role") || "EMPLOYEE";
+    if (userRole.toUpperCase() !== "ADMIN") {
+        alert("Bu sayfaya sadece yöneticiler erişebilir!");
+        window.location.href = "dashboard.html";
+    }
+
+    document.getElementById("lbl-username").innerText = localStorage.getItem("username") || "Bilinmiyor";
+    document.getElementById("lbl-role").innerText = userRole;
+
+    function logout() { localStorage.clear(); window.location.href = "/index.html"; }
+
+    // MEVCUT FİYATI YÜKLE
+    async function loadCurrentCost() {
+        try {
+            const res = await fetch('/api/settings/cost', {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem("jwt_token")}` }
+            });
+            if (res.ok) {
+                const cost = await res.json();
+                document.getElementById("input-cost-per-km").value = cost;
+            }
+        } catch (e) { console.error("Fiyat okuma hatası:", e); }
+    }
+
+    // BİRİM FİYATİ GÜNCELLE
+    async function updateSystemCost() {
+        const newCost = parseFloat(document.getElementById("input-cost-per-km").value);
+        const statusMsg = document.getElementById("cost-status-msg");
+
+        if (isNaN(newCost) || newCost <= 0) {
+            statusMsg.style.color = "#f56565";
+            statusMsg.innerText = "Lütfen geçerli bir fiyat girin!";
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/settings/cost', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem("jwt_token")}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ costPerKm: newCost })
+            });
+
+            if (res.ok) {
+                statusMsg.style.color = "#48bb78";
+                statusMsg.innerText = "Birim fiyat başarıyla güncellendi!";
+            } else {
+                statusMsg.style.color = "#f56565";
+                statusMsg.innerText = "Güncelleme başarısız.";
+            }
+        } catch (e) {
+            statusMsg.style.color = "#f56565";
+            statusMsg.innerText = "Bağlantı hatası!";
+        }
+    }
+
+    // YENİ KUPON OLUŞTUR
+    async function createCoupon() {
+        const code = document.getElementById("coupon-code").value.trim();
+        const discountPercent = parseInt(document.getElementById("coupon-percent").value);
+        const usageLimit = parseInt(document.getElementById("coupon-limit").value);
+        const statusMsg = document.getElementById("coupon-status-msg");
+
+        if (!code || isNaN(discountPercent) || isNaN(usageLimit)) {
+            statusMsg.style.color = "#f56565";
+            statusMsg.innerText = "Lütfen tüm alanları doğru doldurun!";
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/settings/coupons', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem("jwt_token")}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ code, discountPercent, usageLimit })
+            });
+
+            if (res.ok) {
+                statusMsg.style.color = "#48bb78";
+                statusMsg.innerText = "Kupon başarıyla oluşturuldu!";
+                document.getElementById("coupon-code").value = "";
+                document.getElementById("coupon-percent").value = "";
+                document.getElementById("coupon-limit").value = "";
+                loadCoupons(); // Listeyi yenile
+            } else {
+                const err = await res.text();
+                statusMsg.style.color = "#f56565";
+                statusMsg.innerText = err || "Kupon eklenemedi!";
+            }
+        } catch (e) {
+            statusMsg.style.color = "#f56565";
+            statusMsg.innerText = "Bağlantı hatası!";
+        }
+    }
+
+    // KUPONLARI LİSTELE
+    async function loadCoupons() {
+        const tbody = document.getElementById("coupon-table-body");
+        try {
+            const res = await fetch('/api/settings/coupons', {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem("jwt_token")}` }
+            });
+            if (res.ok) {
+                const coupons = await res.json();
+                tbody.innerHTML = "";
+                if (coupons.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #94a3b8;">Henüz kupon tanımlanmamış.</td></tr>';
+                    return;
+                }
+                coupons.forEach(c => {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td><strong style="color: #4A6CF7; font-family: monospace;">${c.code}</strong></td>
+                        <td>%${c.discountPercent} İndirim</td>
+                        <td>${c.usedCount} Kez Kullanıldı</td>
+                        <td>${c.usageLimit} Kullanım Hakı</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        } catch (e) { console.error("Kupon listesi hatası:", e); }
+    }
+
+    window.onload = () => {
+        loadCurrentCost();
+        loadCoupons();
+    };
+</script>
+</body>
+</html>

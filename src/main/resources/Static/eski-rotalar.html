@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MDursun Bilişim - Eski Rotalar</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { display: flex; flex-direction: column; height: 100vh; background-color: #f4f7fc; overflow: hidden; }
+        .navbar { height: 65px; background-color: #1a202c; color: white; display: flex; align-items: center; justify-content: space-between; padding: 0 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); z-index: 100; }
+        .navbar .brand { font-size: 20px; font-weight: 700; color: #4A6CF7; }
+        .nav-links { display: flex; gap: 10px; list-style: none; }
+        .nav-links li a { color: #a0aec0; text-decoration: none; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 6px; }
+        .nav-links li a:hover, .nav-links li a.active { color: white; background-color: #4A6CF7; }
+        .nav-user { display: flex; align-items: center; gap: 15px; font-size: 13px; color: #cbd5e1; }
+        .nav-logout-btn { padding: 7px 14px; background-color: #e53e3e; border: none; color: white; border-radius: 6px; font-weight: 600; cursor: pointer; }
+
+        .full-page-content { flex: 1; padding: 30px; overflow-y: auto; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .page-title { font-size: 20px; font-weight: 700; color: #1a202c; margin-bottom: 15px; }
+
+        .custom-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+        .custom-table th { background-color: #f1f5f9; color: #334155; padding: 12px 15px; font-weight: 600; border-bottom: 2px solid #e2e8f0; }
+        .custom-table td { padding: 12px 15px; color: #475569; border-bottom: 1px solid #f1f5f9; }
+        .custom-table tr:hover { background-color: #f8fafc; }
+
+        .input-field { width: 100%; padding: 10px; border-radius: 6px; font-size: 14px; background: white; color: #1a202c; border: 1px solid #cbd5e1; }
+        .action-btn { background-color: #4A6CF7; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="brand">MDursun Bilişim</div>
+    <ul class="nav-links">
+        <li><a href="dashboard.html">Harita & Rota Yükleme</a></li>
+        <li><a href="eski-rotalar.html" class="active">Eski Rotalar</a></li>
+        <li id="menu-user-mgmt" style="display: none;"><a href="kullanici-yonetimi.html">Kullanıcı Yönetimi</a></li>
+    </ul>
+    <div class="nav-user">
+        <span>Giriş Yapan: <strong id="lbl-username">...</strong> (<span id="lbl-role" style="color: #4A6CF7; font-weight: bold;">...</span>)</span>
+        <button class="nav-logout-btn" onclick="logout()">Güvenli Çıkış</button>
+    </div>
+</nav>
+
+<div class="full-page-content">
+    <div class="card">
+        <div class="page-title">Geçmiş Rotalar Listesi</div>
+        <div style="display: flex; gap: 15px; flex-wrap: wrap;">
+            <input type="text" id="table-search" class="input-field" style="flex: 1;" placeholder="Plaka veya Rota ID ile ara..." oninput="filterHistoryTable()">
+            <select id="table-user-filter" class="input-field" style="width: 220px; display: none;" onchange="filterHistoryTable()">
+                <option value="ALL">-- Tüm Şoförler --</option>
+            </select>
+        </div>
+    </div>
+    <div class="card" style="padding: 0; overflow: hidden;">
+        <table class="custom-table">
+            <thead>
+            <tr>
+                <th>Sıra</th>
+                <th>Araç Plakası</th>
+                <th>Kayıt Tarihi</th>
+                <th id="th-driver" style="display: none;">Sürücü / Şoför</th>
+                <th>Rota Kimliği (Session)</th>
+                <th style="text-align: center;">Aksiyon</th>
+            </tr>
+            </thead>
+            <tbody id="history-table-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const userRole = localStorage.getItem("user_role") || "EMPLOYEE";
+    document.getElementById("lbl-username").innerText = localStorage.getItem("username") || "Bilinmiyor";
+    document.getElementById("lbl-role").innerText = userRole;
+
+    if (userRole.toUpperCase() === "ADMIN") {
+        document.getElementById("menu-user-mgmt").style.display = "block";
+        document.getElementById("table-user-filter").style.display = "block";
+        document.getElementById("th-driver").style.display = "table-cell";
+    }
+
+    function logout() { localStorage.clear(); window.location.href = "/index.html"; }
+
+    let allRoutesCached = [];
+
+    async function loadRoutes() {
+        try {
+            const res = await fetch('/api/rotalar', { headers: { 'Authorization': `Bearer ${localStorage.getItem("jwt_token")}` } });
+            if (res.ok) {
+                allRoutesCached = await res.json();
+                buildTable();
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    function buildTable() {
+        const tbody = document.getElementById("history-table-body"); tbody.innerHTML = "";
+        if (!allRoutesCached.length) return;
+
+        if (userRole.toUpperCase() === "ADMIN") {
+            const uf = document.getElementById("table-user-filter");
+            const uniqueUsers = [...new Set(allRoutesCached.map(r => r[3]).filter(Boolean))];
+            uf.innerHTML = '<option value="ALL">-- Tüm Şoförler --</option>';
+            uniqueUsers.forEach(u => uf.add(new Option(u, u)));
+        }
+
+        allRoutesCached.forEach((r, idx) => {
+            const tr = document.createElement("tr");
+            tr.setAttribute("data-username", (r[3] || "").toLowerCase());
+            tr.setAttribute("data-search", `${r[1]} ${r[0]}`.toLowerCase());
+            tr.innerHTML = `
+                <td style="font-weight: bold;">${idx + 1}. Rota</td>
+                <td><span style="background: #e2e8f0; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-weight: 600;">${r[1]}</span></td>
+                <td>${r[2] !== "Tarih Yok" ? new Date(r[2]).toLocaleString('tr-TR') : "Tarih Yok"}</td>
+                ${userRole.toUpperCase() === 'ADMIN' ? `<td style="color: #4A6CF7; font-weight: 600;">${r[3]}</td>` : ''}
+                <td style="font-family: monospace; font-size: 12px; color: #64748b;">${r[0]}</td>
+                <td style="text-align: center;">
+                    <button class="action-btn" onclick="showRouteOnMainMap('${r[0]}')">🗺️ Haritada Göster</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function filterHistoryTable() {
+        const search = document.getElementById("table-search").value.toLowerCase();
+        const selectedUser = document.getElementById("table-user-filter")?.value.toLowerCase() || "all";
+        const rows = document.querySelectorAll("#history-table-body tr");
+
+        rows.forEach(r => {
+            const matchesSearch = r.getAttribute("data-search").includes(search);
+            const matchesUser = (selectedUser === "all" || r.getAttribute("data-username") === selectedUser);
+            r.style.display = (matchesSearch && matchesUser) ? "table-row" : "none";
+        });
+    }
+
+    function showRouteOnMainMap(session) {
+        sessionStorage.setItem("selected_route_session", session);
+        window.location.href = "dashboard.html";
+    }
+
+    window.onload = () => loadRoutes();
+</script>
+</body>
+</html>

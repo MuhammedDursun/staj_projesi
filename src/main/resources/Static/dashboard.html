@@ -10,139 +10,293 @@
 
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
-        body { display: flex; height: 100vh; background-color: #f4f7fc; overflow: hidden; }
+        body { display: flex; flex-direction: column; height: 100vh; background-color: #f4f7fc; overflow: hidden; }
 
-        /* Yan Menü (Sidebar) */
-        .sidebar {
-            width: 320px;
-            min-width: 320px;
-            background-color: #1a202c;
-            color: white;
-            padding: 30px 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-            z-index: 10;
-            box-shadow: 4px 0 10px rgba(0,0,0,0.1);
-            overflow-y: auto;
-            height: 100vh;
+        /* 🌐 NAVBAR TASARIMI */
+        .navbar {
+            height: 65px; background-color: #1a202c; color: white; display: flex;
+            align-items: center; justify-content: space-between; padding: 0 25px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15); z-index: 100;
         }
-        .sidebar h2 { font-size: 22px; font-weight: 700; border-bottom: 1px solid #2d3748; padding-bottom: 15px; color: #4A6CF7; }
-        .user-info { font-size: 14px; color: #a0aec0; }
+        .navbar .brand { font-size: 20px; font-weight: 700; color: #4A6CF7; }
+        .nav-links { display: flex; gap: 10px; list-style: none; }
+        .nav-links li a {
+            color: #a0aec0; text-decoration: none; font-size: 14px; font-weight: 600;
+            padding: 8px 14px; border-radius: 6px; transition: all 0.2s ease; cursor: pointer;
+        }
+        .nav-links li a:hover, .nav-links li a.active { color: white; background-color: #4A6CF7; }
+        .nav-user { display: flex; align-items: center; gap: 15px; font-size: 13px; color: #cbd5e1; }
+        .nav-logout-btn { padding: 7px 14px; background-color: #e53e3e; border: none; color: white; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .nav-logout-btn:hover { background-color: #c53030; }
 
-        /* Sürükle Bırak Alanı (Drag & Drop) */
+        /* SAYFA ARAYÜZ KONTEYNERİ */
+        .page-container { flex: 1; display: flex; height: calc(100vh - 65px); position: relative; }
+        .view-section { display: none; width: 100%; height: 100%; }
+        .view-section.active { display: flex; }
+
+        /* HARİTA VE SIDEBAR DÜZENİ */
+        .sidebar {
+            width: 320px; min-width: 320px; background-color: #1a202c; color: white;
+            padding: 25px 20px; display: flex; flex-direction: column; gap: 20px;
+            box-shadow: 4px 0 10px rgba(0,0,0,0.1); overflow-y: auto; height: 100%;
+        }
+        .sidebar h2 { font-size: 18px; font-weight: 700; border-bottom: 1px solid #2d3748; padding-bottom: 10px; color: #4A6CF7; }
+
         .drop-zone {
-            border: 2px dashed #4A6CF7; border-radius: 12px; padding: 25px 20px; text-align: center;
+            border: 2px dashed #4A6CF7; border-radius: 12px; padding: 20px 15px; text-align: center;
             color: #a0aec0; cursor: pointer; transition: all 0.3s ease; background: #2d3748;
         }
         .drop-zone.drag-over { background: #3d4a5d; border-color: #00f2fe; color: white; }
-        .drop-zone p { font-size: 13px; margin-top: 8px; }
+        .drop-zone p { font-size: 12px; margin-top: 6px; }
 
-        /* Ana Harita Alanı */
-        .main-content { flex: 1; height: 100vh; position: relative; }
+        .main-content { flex: 1; height: 100%; position: relative; }
         #map { width: 100%; height: 100%; }
 
-        .logout-btn {
-            margin-top: 20px; padding: 12px; background-color: #e53e3e; border: none;
-            color: white; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.3s;
-        }
-        .logout-btn:hover { background-color: #c53030; }
+        /* FULL PAGE ORTAK KART TASARIMLARI */
+        .full-page-content { flex: 1; padding: 30px; overflow-y: auto; background-color: #f4f7fc; display: flex; flex-direction: column; gap: 20px; }
+        .card-grid { display: flex; gap: 20px; flex-wrap: wrap; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); flex: 1; min-width: 320px; }
+        .page-title { font-size: 18px; font-weight: 700; color: #1a202c; margin-bottom: 15px; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px; }
 
-        #status-msg { font-size: 13px; text-align: center; margin-top: 5px; font-weight: 500; }
+        /* TABLO STİLLERİ */
+        .custom-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; margin-top: 10px; }
+        .custom-table th { background-color: #f1f5f9; color: #334155; padding: 12px 15px; font-weight: 600; border-bottom: 2px solid #e2e8f0; }
+        .custom-table td { padding: 12px 15px; color: #475569; border-bottom: 1px solid #f1f5f9; }
+        .custom-table tr:hover { background-color: #f8fafc; }
+
+        /* ORTAK INPUT VE BUTONLAR */
+        .input-field { width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; font-size: 14px; background: #2d3748; color: white; border: 1px solid #2d3748; }
+        .light-input { background: white !important; color: #1a202c !important; border: 1px solid #cbd5e1 !important; margin-top: 0; }
         .refresh-btn { padding: 10px; background-color: #4A6CF7; border: none; color: white; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.3s; margin-top: 5px; }
         .refresh-btn:hover { background-color: #3554d1; }
-
-        /* Ortak Giriş Alanları */
-        .input-field { width: 100%; padding: 10px; margin-top: 8px; border: 1px solid #2d3748; border-radius: 6px; box-sizing: border-box; font-size: 14px; background: #2d3748; color: white; border: none; }
+        .submit-btn { width: 100%; padding: 10px; background-color: #4A6CF7; border: none; color: white; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 14px; transition: 0.2s; margin-top: 5px; }
+        .submit-btn:hover { opacity: 0.9; }
+        .action-btn { background-color: #4A6CF7; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
     </style>
 </head>
 <body>
 
-<div class="sidebar">
-    <h2>MDursun Bilişim</h2>
-    <div class="user-info">
-        <p>Giriş Yapan: <strong id="lbl-username">...</strong></p>
-        <p>Yetki: <span id="lbl-role" style="color: #4A6CF7;">...</span></p>
+<!-- 🌐 GLOBAL NAVBAR -->
+<nav class="navbar">
+    <div class="brand">MDursun Bilişim</div>
+    <ul class="nav-links">
+        <li><a onclick="switchView('map-view')" id="nav-map-view" class="active">Harita & Rota Yükleme</a></li>
+        <li><a onclick="switchView('routes-view')" id="nav-routes-view">Eski Rotalar</a></li>
+        <li id="menu-user-mgmt" style="display: none;"><a onclick="switchView('users-view')" id="nav-users-view">Kullanıcı Yönetimi</a></li>
+        <li id="menu-coupon-mgmt" style="display: none;"><a onclick="switchView('coupons-view')" id="nav-coupons-view">Kupon & Fiyat Yönetimi</a></li>
+    </ul>
+    <div class="nav-user">
+        <span>Giriş Yapan: <strong id="lbl-username">...</strong> (<span id="lbl-role" style="color: #4A6CF7; font-weight: bold;">...</span>)</span>
+        <button class="nav-logout-btn" onclick="logout()">Güvenli Çıkış</button>
     </div>
+</nav>
 
-    <!-- 1. Dosya Yükleme Alanı -->
-    <div id="upload-section">
-        <h3 style="font-size: 15px; margin-bottom: 10px; color: #cbd5e1;">Koordinat Yükle (.txt)</h3>
-        <div class="drop-zone" id="drop-zone">
-            <span style="font-size: 24px;">📂</span>
-            <p>Dosyayı buraya sürükleyin veya tıklayın</p>
-            <input type="file" id="file-input" accept=".txt" style="display: none;">
-        </div>
-        <div id="status-msg"></div>
-    </div>
+<div class="page-container">
 
-    <!-- SADECE ADMIN İÇİN: KULLANICI SEÇİM VE FİLTRELEME ALANI -->
-    <div id="admin-filter-section" style="display: none; border-top: 1px solid #2d3748; padding-top: 15px;">
-        <h3 style="font-size: 15px; margin-bottom: 10px; color: #cbd5e1;">Şoför Filtreleme (Admin)</h3>
-        <label for="user-filter" style="font-size: 12px; color: #a0aec0;">Şoför Seçin:</label>
-        <select id="user-filter" class="input-field" onchange="onUserFilterChange()" style="background: #2d3748; color: white;">
-            <option value="ALL">-- Tüm Rotaları Göster --</option>
-        </select>
-    </div>
+    <!-- 📍 1. SEKME: HARİTA VE ROTA YÜKLEME (ANA DÜZEN) -->
+    <div id="map-view" class="view-section active">
+        <div class="sidebar">
+            <h2>Rota Yükleme Paneli</h2>
 
-    <!-- 2. Rota Gösterim ve Dropdown Seçim Alanı -->
-    <div id="route-section" style="border-top: 1px solid #2d3748; padding-top: 15px;">
-        <h3 style="font-size: 15px; margin-bottom: 10px; color: #cbd5e1;">Rota Gösterimi</h3>
+            <!-- Dosya Yükleme Alanı -->
+            <div id="upload-section">
+                <h3 style="font-size: 14px; margin-bottom: 8px; color: #cbd5e1;">Koordinat Yükle (.txt)</h3>
+                <div class="drop-zone" id="drop-zone">
+                    <span style="font-size: 24px;">📂</span>
+                    <p>Dosyayı buraya sürükleyin veya tıklayın</p>
+                    <input type="file" id="file-input" accept=".txt" style="display: none;">
+                </div>
+                <div id="status-msg" style="font-size: 12px; text-align: center; margin-top: 5px;"></div>
 
-        <label for="route-select" style="font-size: 12px; color: #a0aec0;">Geçmiş Rotalar:</label>
-        <select id="route-select" class="input-field" style="background: #2d3748; color: white;">
-            <option value="">-- En Son Yüklenen Rota --</option>
-        </select>
-
-        <button class="refresh-btn" onclick="loadRouteFromServer()" style="width: 100%;">Rotayı Güncelle / Çiz</button>
-
-        <!-- 📊 DİNAMİK ANALİTİK KARTLARI -->
-        <div id="route-analytics" style="margin-top: 15px; display: none; flex-direction: column; gap: 10px;">
-            <div style="background: #2d3748; padding: 12px; border-radius: 8px; border-left: 4px solid #4A6CF7;">
-                <span style="font-size: 11px; color: #a0aec0; display: block; text-transform: uppercase;">Gidilen Mesafe</span>
-                <strong id="lbl-distance" style="font-size: 16px; color: white;">0.00 km</strong>
+                <!-- 🎟️ İNDİRİM KODU GİRİŞ ALANI -->
+                <div style="margin-top: 12px; background: #2d3748; padding: 10px; border-radius: 8px;">
+                    <label style="font-size: 11px; color: #a0aec0; display: block; margin-bottom: 4px;">İndirim Kuponu Var mı?</label>
+                    <div style="display: flex; gap: 6px;">
+                        <input type="text" id="input-coupon-code" placeholder="KODU GİRİN" style="flex: 1; padding: 6px 8px; border-radius: 4px; border: none; background: #1a202c; color: white; font-size: 12px; font-family: monospace; text-transform: uppercase;">
+                        <button onclick="applyCouponCode()" style="padding: 6px 12px; background: #4A6CF7; border: none; color: white; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer;">Uygula</button>
+                    </div>
+                    <div id="coupon-applied-msg" style="font-size: 11px; margin-top: 5px; font-weight: bold;"></div>
+                </div>
             </div>
-            <div style="background: #2d3748; padding: 12px; border-radius: 8px; border-left: 4px solid #e53e3e;">
-                <span style="font-size: 11px; color: #a0aec0; display: block; text-transform: uppercase;">Harcanan Gider</span>
-                <strong id="lbl-cost" style="font-size: 16px; color: white;">0.00 TL</strong>
+
+            <!-- Şoför Filtreleme (Admin) -->
+            <div id="admin-filter-section" style="display: none; border-top: 1px solid #2d3748; padding-top: 15px;">
+                <h3 style="font-size: 14px; margin-bottom: 8px; color: #cbd5e1;">Şoför Filtreleme (Admin)</h3>
+                <label for="user-filter" style="font-size: 11px; color: #a0aec0;">Şoför Seçin:</label>
+                <select id="user-filter" class="input-field" onchange="onUserFilterChange()">
+                    <option value="ALL">-- Tüm Rotaları Göster --</option>
+                </select>
+            </div>
+
+            <!-- Rota Gösterim ve Dropdown -->
+            <div id="route-section" style="border-top: 1px solid #2d3748; padding-top: 15px;">
+                <h3 style="font-size: 14px; margin-bottom: 8px; color: #cbd5e1;">Rota Gösterimi</h3>
+                <label for="route-select" style="font-size: 11px; color: #a0aec0;">Geçmiş Rotalar:</label>
+                <select id="route-select" class="input-field">
+                    <option value="">-- En Son Yüklenen Rota --</option>
+                </select>
+                <button class="refresh-btn" onclick="loadRouteFromServer()" style="width: 100%;">Rotayı Güncelle / Çiz</button>
+
+                <!-- Dinamik Analitik Kartları -->
+                <div id="route-analytics" style="margin-top: 15px; display: none; flex-direction: column; gap: 10px;">
+                    <div style="background: #2d3748; padding: 12px; border-radius: 8px; border-left: 4px solid #4A6CF7;">
+                        <span style="font-size: 10px; color: #a0aec0; display: block;">GİDİLEN MESAFE</span>
+                        <strong id="lbl-distance" style="font-size: 15px; color: white;">0.00 km</strong>
+                    </div>
+                    <div style="background: #2d3748; padding: 12px; border-radius: 8px; border-left: 4px solid #e53e3e;">
+                        <span style="font-size: 10px; color: #a0aec0; display: block;">HARCANAN GİDER</span>
+                        <strong id="lbl-cost" style="font-size: 15px; color: white;">0.00 TL</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="main-content">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <!-- 📂 2. SEKME: ESKİ ROTALAR SAYFASI -->
+    <div id="routes-view" class="view-section">
+        <div class="full-page-content">
+            <div class="card" style="flex: initial;">
+                <div class="page-title">Geçmiş Rotalar Listesi</div>
+                <div style="display: flex; gap: 15px; flex-wrap: wrap;">
+                    <input type="text" id="table-search" class="input-field light-input" style="flex: 1;" placeholder="Plaka veya Rota ID ile ara..." oninput="filterHistoryTable()">
+                    <select id="table-user-filter" class="input-field light-input" style="width: 220px; display: none;" onchange="filterHistoryTable()">
+                        <option value="ALL">-- Tüm Şoförler --</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card" style="padding: 0; overflow: hidden; flex: initial;">
+                <table class="custom-table">
+                    <thead>
+                    <tr>
+                        <th>Sıra</th>
+                        <th>Araç Plakası</th>
+                        <th>Kayıt Tarihi</th>
+                        <th id="th-driver" style="display: none;">Sürücü / Şoför</th>
+                        <th>Rota Kimliği (Session)</th>
+                        <th style="text-align: center;">Aksiyon</th>
+                    </tr>
+                    </thead>
+                    <tbody id="history-table-body"></tbody>
+                </table>
             </div>
         </div>
     </div>
 
-    <!-- SADECE ADMIN'LERİN GÖRECEĞİ KULLANICI YÖNETİM ALANI -->
-    <div id="admin-panel" style="display: none; border-top: 1px solid #2d3748; padding-top: 15px;">
-        <h3 style="font-size: 15px; margin-bottom: 10px; color: #cbd5e1;">Kullanıcı Yönetimi (Admin)</h3>
-
-        <!-- Yeni Kullanıcı Ekleme Formu -->
-        <div style="background: #2d3748; padding: 12px; border-radius: 8px; margin-bottom: 10px;">
-            <input type="text" id="new-username" placeholder="Kullanıcı Adı" style="width:100%; padding: 8px; margin-bottom: 8px; border-radius: 4px; border: none; background: #1a202c; color: white;">
-            <input type="password" id="new-password" placeholder="Şifre" style="width:100%; padding: 8px; margin-bottom: 8px; border-radius: 4px; border: none; background: #1a202c; color: white;">
-            <select id="new-role" style="width:100%; padding: 8px; margin-bottom: 8px; border-radius: 4px; border: none; background: white; color: black;">
-                <option value="EMPLOYEE">EMPLOYEE (Çalışan)</option>
-                <option value="ADMIN">ADMIN (Yönetici)</option>
-            </select>
-            <button onclick="createNewUser()" style="width: 100%; padding: 8px; background: #28a745; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Kullanıcıyı Kaydet</button>
+    <!-- 👥 3. SEKME: KULLANICI YÖNETİMİ (ADMIN) -->
+    <div id="users-view" class="view-section">
+        <div class="full-page-content">
+            <div class="card" style="max-width: 600px; flex: initial;">
+                <div class="page-title">Yeni Kullanıcı Oluştur</div>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <input type="text" id="new-username" class="input-field light-input" placeholder="Kullanıcı Adı">
+                    <input type="password" id="new-password" class="input-field light-input" placeholder="Şifre">
+                    <select id="new-role" class="input-field light-input">
+                        <option value="EMPLOYEE">EMPLOYEE (Çalışan)</option>
+                        <option value="ADMIN">ADMIN (Yönetici)</option>
+                    </select>
+                    <button onclick="createNewUser()" class="refresh-btn" style="background: #28a745;">Kullanıcıyı Kaydet</button>
+                    <div id="admin-status-msg" style="font-size: 13px; text-align: center;"></div>
+                </div>
+            </div>
         </div>
-        <div id="admin-status-msg" style="font-size: 12px; text-align: center; margin-top: 5px;"></div>
     </div>
 
-    <button class="logout-btn" onclick="logout()">Güvenli Çıkış</button>
-</div>
+    <!-- 🏷️ 4. SEKME: KUPON & FİYAT YÖNETİMİ (ADMIN) -->
+    <div id="coupons-view" class="view-section">
+        <div class="full-page-content">
+            <div class="card-grid">
+                <!-- KART 1: KM BİRİM FİYAT GÜNCELLEME -->
+                <div class="card">
+                    <div class="page-title">💰 Birim Fiyat Yönetimi</div>
+                    <p style="font-size: 13px; color: #64748b; margin-bottom: 12px;">Sistem genelinde rota maliyetlerinin hesaplandığı KM başı birim fiyatı:</p>
 
-<div class="main-content">
-    <div id="map"></div>
+                    <label style="font-size: 12px; font-weight: bold; color: #4a5568; display: block;">KM Başına Düşen Birim Gider (TL):</label>
+                    <input type="number" step="0.5" id="input-cost-per-km" class="input-field light-input" placeholder="Örn: 8.5" style="margin-bottom: 10px;">
+
+                    <button onclick="updateSystemCost()" class="submit-btn">Birim Fiyatı Güncelle</button>
+                    <div id="cost-status-msg" style="font-size: 13px; text-align: center; margin-top: 8px;"></div>
+                </div>
+
+                <!-- KART 2: YENİ İNDİRİM KUPONU TANIMLAMA -->
+                <div class="card">
+                    <div class="page-title">🎟️ Yeni İndirim Kuponu Tanımla</div>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <input type="text" id="coupon-code" class="input-field light-input" placeholder="Kupon Kodu (Örn: INDIRIM20)" style="text-transform: uppercase;">
+                        <input type="number" id="coupon-percent" class="input-field light-input" placeholder="İndirim Yüzdesi % (Örn: 20)">
+                        <input type="number" id="coupon-limit" class="input-field light-input" placeholder="Kullanım Limiti (Kaç Kişi Kullanabilir?)">
+
+                        <button onclick="createCoupon()" class="submit-btn" style="background-color: #28a745;">Kuponu Kaydet</button>
+                    </div>
+                    <div id="coupon-status-msg" style="font-size: 13px; text-align: center; margin-top: 8px;"></div>
+                </div>
+            </div>
+
+            <!-- KART 3: MEVCUT KUPONLAR LİSTESİ -->
+            <div class="card">
+                <div class="page-title">📋 Sistemdeki Aktif İndirim Kodları</div>
+                <table class="custom-table">
+                    <thead>
+                    <tr>
+                        <th>Kupon Kodu</th>
+                        <th>İndirim Oranı</th>
+                        <th>Kullanım Durumu</th>
+                        <th>Kullanım Limiti</th>
+                    </tr>
+                    </thead>
+                    <tbody id="coupon-table-body">
+                    <tr><td colspan="4" style="text-align: center; color: #94a3b8;">Yükleniyor...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
 </div>
 
 <script>
+    // Global Birim Fiyat Değişkeni
+    let dynamicCostPerKm = 7.0;
+
     // Kullanıcı bilgileri ve Yetki Kontrolü
-    document.getElementById("lbl-username").innerText = localStorage.getItem("username") || "Bilinmiyor";
+    const username = localStorage.getItem("username") || "Bilinmiyor";
     const userRole = localStorage.getItem("user_role") || "EMPLOYEE";
+
+    document.getElementById("lbl-username").innerText = username;
     document.getElementById("lbl-role").innerText = userRole;
 
-    // Admin panellerini görünür yap
+    // Admin izinlerine göre menüleri aç
     if (userRole.toUpperCase() === "ADMIN") {
-        document.getElementById("admin-panel").style.display = "block";
         document.getElementById("admin-filter-section").style.display = "block";
+        document.getElementById("menu-user-mgmt").style.display = "block";
+        document.getElementById("menu-coupon-mgmt").style.display = "block";
+        document.getElementById("table-user-filter").style.display = "block";
+        document.getElementById("th-driver").style.display = "table-cell";
+    }
+
+    // 🔄 SEKMELER ARASI GEÇİŞ MEKANİZMASI
+    function switchView(viewId) {
+        document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-links a').forEach(el => el.classList.remove('active'));
+
+        document.getElementById(viewId).classList.add('active');
+        document.getElementById('nav-' + viewId).classList.add('active');
+
+        // Harita sekmesine dönüldüğünde boyutlandırmayı tazele
+        if (viewId === 'map-view') {
+            setTimeout(() => { map.invalidateSize(); }, 200);
+        }
+        // Eski rotalar sekmesine geçildiğinde tabloyu inşa et
+        if (viewId === 'routes-view') {
+            buildHistoryTable();
+        }
+        // Kupon yönetimi sekmesine geçildiğinde kuponları ve fiyatı tazele
+        if (viewId === 'coupons-view') {
+            loadCurrentCost();
+            loadCoupons();
+        }
     }
 
     function logout() {
@@ -150,44 +304,153 @@
         window.location.href = "/index.html";
     }
 
+    // --- BİRİM FİYAT VERİSİNİ ÇEKME VE GÜNCELLEME ---
+    async function fetchSystemCost() {
+        try {
+            const res = await fetch('/api/settings/cost', {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem("jwt_token")}` }
+            });
+            if (res.ok) {
+                dynamicCostPerKm = await res.json();
+            }
+        } catch (e) { console.error("Birim fiyat çekilemedi:", e); }
+    }
+
+    async function loadCurrentCost() {
+        await fetchSystemCost();
+        const inputElem = document.getElementById("input-cost-per-km");
+        if (inputElem) inputElem.value = dynamicCostPerKm;
+    }
+
+    async function updateSystemCost() {
+        const newCost = parseFloat(document.getElementById("input-cost-per-km").value);
+        const statusMsg = document.getElementById("cost-status-msg");
+
+        if (isNaN(newCost) || newCost <= 0) {
+            statusMsg.style.color = "#f56565";
+            statusMsg.innerText = "Lütfen geçerli bir fiyat girin!";
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/settings/cost', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem("jwt_token")}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ costPerKm: newCost })
+            });
+
+            if (res.ok) {
+                statusMsg.style.color = "#48bb78";
+                statusMsg.innerText = "Birim fiyat başarıyla güncellendi!";
+                dynamicCostPerKm = newCost;
+            } else {
+                statusMsg.style.color = "#f56565";
+                statusMsg.innerText = "Güncelleme başarısız.";
+            }
+        } catch (e) {
+            statusMsg.style.color = "#f56565";
+            statusMsg.innerText = "Bağlantı hatası!";
+        }
+    }
+
+    // --- İNDİRİM KUPONU İŞLEMLERİ ---
+    async function createCoupon() {
+        const code = document.getElementById("coupon-code").value.trim();
+        const discountPercent = parseInt(document.getElementById("coupon-percent").value);
+        const usageLimit = parseInt(document.getElementById("coupon-limit").value);
+        const statusMsg = document.getElementById("coupon-status-msg");
+
+        if (!code || isNaN(discountPercent) || isNaN(usageLimit)) {
+            statusMsg.style.color = "#f56565";
+            statusMsg.innerText = "Lütfen tüm alanları doğru doldurun!";
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/settings/coupons', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem("jwt_token")}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ code, discountPercent, usageLimit })
+            });
+
+            if (res.ok) {
+                statusMsg.style.color = "#48bb78";
+                statusMsg.innerText = "Kupon başarıyla oluşturuldu!";
+                document.getElementById("coupon-code").value = "";
+                document.getElementById("coupon-percent").value = "";
+                document.getElementById("coupon-limit").value = "";
+                loadCoupons();
+            } else {
+                const errText = await res.text();
+                statusMsg.style.color = "#f56565";
+                statusMsg.innerText = errText || "Kupon eklenemedi!";
+            }
+        } catch (e) {
+            statusMsg.style.color = "#f56565";
+            statusMsg.innerText = "Bağlantı hatası!";
+        }
+    }
+
+    async function loadCoupons() {
+        const tbody = document.getElementById("coupon-table-body");
+        if (!tbody) return;
+        try {
+            const res = await fetch('/api/settings/coupons', {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem("jwt_token")}` }
+            });
+            if (res.ok) {
+                const coupons = await res.json();
+                tbody.innerHTML = "";
+                if (coupons.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #94a3b8;">Henüz tanımlı kupon bulunmuyor.</td></tr>';
+                    return;
+                }
+                coupons.forEach(c => {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td><strong style="color: #4A6CF7; font-family: monospace;">${c.code}</strong></td>
+                        <td>%${c.discountPercent} İndirim</td>
+                        <td>${c.usedCount || 0} Kez Kullanıldı</td>
+                        <td>${c.usageLimit} Kullanım Hakkı</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        } catch (e) { console.error("Kupon yükleme hatası:", e); }
+    }
+
     // --- LEAFLET HARİTA KURULUMU ---
     const map = L.map('map').setView([38.3687, 34.0297], 7);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap katkıcıları'
-    }).addTo(map);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
 
     let markerGroup = L.layerGroup().addTo(map);
     let routeLine = null;
-    let allRoutesCached = []; // Admin araması ve filtrelemesi için tüm rotaları hafızada tutuyoruz
+    let allRoutesCached = [];
 
-    // İki coğrafi koordinat arasındaki mesafeyi Haversine formülüyle km olarak hesaplar
     function calculateDistance(lat1, lon1, lat2, lon2) {
-        const R = 6371; // Dünya'nın yarıçapı (km)
+        const R = 6371;
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a =
-            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-            Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return R * c;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     }
 
-    // --- ADMIN İÇİN: SİSTEMDEKİ TÜM ŞOFÖRLERİ ÇEKİP FİLTRE MENÜSÜNE EKLEME ---
     async function loadUsersToFilter() {
         if (userRole.toUpperCase() !== "ADMIN") return;
         const token = localStorage.getItem("jwt_token");
-        const userFilter = document.getElementById("user-filter");
-
         try {
-            // Backend'den kullanıcıları listelediğimiz bir api çağırıyoruz
-            const response = await fetch('/api/admin/users/list', {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
+            const response = await fetch('/api/admin/users/list', { headers: { 'Authorization': `Bearer ${token}` } });
             if (response.ok) {
                 const users = await response.json();
+                const userFilter = document.getElementById("user-filter");
                 userFilter.innerHTML = '<option value="ALL">-- Tüm Rotaları Göster --</option>';
                 users.forEach(user => {
                     const option = document.createElement("option");
@@ -196,39 +459,24 @@
                     userFilter.appendChild(option);
                 });
             }
-        } catch (error) {
-            console.error("Filtre şoför listesi yükleme hatası:", error);
-        }
+        } catch (error) { console.error("Şoför listesi yükleme hatası:", error); }
     }
 
-    // --- GEÇMİŞ ROTALARI DROPDOWN MENÜSÜNE YÜKLEME VE FİLTRELEME ---
     async function loadRoutesToDropdown() {
         const token = localStorage.getItem("jwt_token");
-        const selectMenu = document.getElementById("route-select");
         if (!token) return;
-
         try {
-            const response = await fetch('/api/rotalar', {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
-            });
-
+            const response = await fetch('/api/rotalar', { headers: { 'Authorization': `Bearer ${token}` } });
             if (response.ok) {
-                allRoutesCached = await response.json(); // Rotaları hafızaya önbellekliyoruz
-                applyRouteFilter(); // Filtrelemeyi uygulayarak ekrana basıyoruz
+                allRoutesCached = await response.json();
+                applyRouteFilter();
             }
-        } catch (error) {
-            console.error("Rota listesi yükleme hatası:", error);
-        }
+        } catch (error) { console.error("Rota yükleme hatası:", error); }
     }
 
-    // Şoför filtresi değiştikçe rotaları yeniden süzüp listeleyen fonksiyon
     function applyRouteFilter() {
         const selectMenu = document.getElementById("route-select");
         const selectedUser = document.getElementById("user-filter") ? document.getElementById("user-filter").value : "ALL";
-
         selectMenu.innerHTML = '<option value="">-- En Son Yüklenen Rota --</option>';
 
         if (allRoutesCached && allRoutesCached.length > 0) {
@@ -236,92 +484,57 @@
                 const session = route[0];
                 const plaka = route[1] || "Bilinmeyen Plaka";
                 const tarihHam = route[2] || "Tarih Yok";
-                const routeOwner = route[3] || ""; // Admin için rotayı yükleyen şoför adı
+                const routeOwner = route[3] || "";
 
-                // Admin belirli bir şoförü seçtiyse, sadece o şoförün rotalarını göster
-                if (selectedUser !== "ALL" && routeOwner !== selectedUser) {
-                    return;
-                }
-
-                const ekBilgi = routeOwner ? " (" + routeOwner + ")" : "";
+                if (selectedUser !== "ALL" && routeOwner !== selectedUser) return;
 
                 let tarihStr = tarihHam;
                 if (tarihHam !== "Tarih Yok") {
-                    try {
-                        tarihStr = new Date(tarihHam).toLocaleString('tr-TR');
-                    } catch (e) {
-                        tarihStr = tarihHam;
-                    }
+                    try { tarihStr = new Date(tarihHam).toLocaleString('tr-TR'); } catch (e) {}
                 }
 
                 if (session) {
                     const option = document.createElement("option");
                     option.value = session;
-                    option.text = plaka + " - " + tarihStr + ekBilgi;
+                    option.text = plaka + " - " + tarihStr + (routeOwner ? " (" + routeOwner + ")" : "");
                     selectMenu.appendChild(option);
                 }
             });
         }
     }
 
-    function onUserFilterChange() {
-        applyRouteFilter();
-    }
+    function onUserFilterChange() { applyRouteFilter(); }
 
-    // --- SUNUCUDAN SEÇİLEN VEYA EN GÜNCEL ROTAYI ÇİZME ---
     async function loadRouteFromServer() {
         const token = localStorage.getItem("jwt_token");
         const selectedSession = document.getElementById("route-select").value;
-
-        if (!token) {
-            console.error("Hafızada JWT token bulunamadı, login sayfasına yönlendiriliyorsunuz.");
-            window.location.href = "/index.html";
-            return;
-        }
+        if (!token) { window.location.href = "/index.html"; return; }
 
         try {
-            let url = '/api/koordinatlar';
-            if (selectedSession) {
-                url += '?sessionId=' + selectedSession;
-            }
-
-            const response = await fetch(url, {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
-            });
+            let url = '/api/koordinatlar' + (selectedSession ? '?sessionId=' + selectedSession : '');
+            const response = await fetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
 
             if (response.ok) {
                 const coordinates = await response.json();
-                console.log("Çizilecek Rota Verisi:", coordinates);
-
                 markerGroup.clearLayers();
                 if (routeLine) { map.removeLayer(routeLine); }
 
                 if (!coordinates || coordinates.length === 0) {
-                    console.warn("Veritabanında henüz çizilecek koordinat bulunamadı!");
                     document.getElementById("route-analytics").style.display = "none";
                     return;
                 }
 
                 const latLngs = [];
-
                 coordinates.forEach((coord, index) => {
                     const lat = parseFloat(coord.xKoordinat || coord.xkoordinat || coord.X_kordinat);
                     const lng = parseFloat(coord.yKoordinat || coord.ykoordinat || coord.Y_kordinat);
 
                     if (!isNaN(lat) && !isNaN(lng)) {
                         latLngs.push([lat, lng]);
-
                         if (index === 0) {
-                            L.marker([lat, lng]).addTo(markerGroup)
-                             .bindPopup("<b>Başlangıç Noktası</b><br>Araç: " + (coord.plaka || "Belirtilmemiş") + "<br>Zaman: " + (coord.dateTime || "Bilinmiyor"))
-                             .openPopup();
+                            L.marker([lat, lng]).addTo(markerGroup).bindPopup("<b>Başlangıç Noktası</b><br>Araç: " + (coord.plaka || "Belirtilmemiş")).openPopup();
                         } else if (index === coordinates.length - 1) {
-                            L.marker([lat, lng]).addTo(markerGroup)
-                             .bindPopup("<b>Varış Noktası</b><br>Zaman: " + (coord.dateTime || "Bilinmiyor"));
+                            L.marker([lat, lng]).addTo(markerGroup).bindPopup("<b>Varış Noktası</b>");
                         }
                     }
                 });
@@ -330,43 +543,90 @@
                     routeLine = L.polyline(latLngs, { color: '#4A6CF7', weight: 5, opacity: 0.7 }).addTo(map);
                     map.fitBounds(routeLine.getBounds());
 
-                    // --- MESAFE VE GİDER HESABI ---
                     let totalKm = 0;
                     for (let i = 0; i < latLngs.length - 1; i++) {
-                        totalKm += calculateDistance(
-                            latLngs[i][0], latLngs[i][1],
-                            latLngs[i + 1][0], latLngs[i + 1][1]
-                        );
+                        totalKm += calculateDistance(latLngs[i][0], latLngs[i][1], latLngs[i + 1][0], latLngs[i + 1][1]);
                     }
-
-                    const costPerKm = 7;
-                    const totalCost = totalKm * costPerKm;
+                    const totalCost = totalKm * dynamicCostPerKm;
 
                     document.getElementById("lbl-distance").innerText = totalKm.toFixed(2) + " km";
-                    document.getElementById("lbl-cost").innerText = totalCost.toFixed(2) + " TL";
+                    document.getElementById("lbl-cost").innerText = totalCost.toFixed(2) + " TL (" + dynamicCostPerKm + " TL/km)";
                     document.getElementById("route-analytics").style.display = "flex";
-                } else {
-                    console.error("Çizilebilir geçerli enlem/boylam bulunamadı.");
-                    document.getElementById("route-analytics").style.display = "none";
                 }
-
-            } else if (response.status === 403) {
-                console.error("Oturum yetkiniz bulunmuyor.");
-                alert("Oturum yetkiniz bulunmuyor. Lütfen tekrar giriş yapın.");
             }
-        } catch (error) {
-            console.error("Harita yükleme hatası:", error);
-        }
+        } catch (error) { console.error("Harita yükleme hatası:", error); }
     }
 
-    // Sayfa açıldığında dropdown'ları doldur ve en son rotayı çiz
-    window.onload = () => {
+    // TABLO OLUŞTURMA VE FİLTRELEME
+    function buildHistoryTable() {
+        const tbody = document.getElementById("history-table-body");
+        tbody.innerHTML = "";
+        if (!allRoutesCached || allRoutesCached.length === 0) return;
+
+        let indexCounter = 1;
+        allRoutesCached.forEach(route => {
+            const session = route[0];
+            const plaka = route[1] || "Bilinmeyen Plaka";
+            const tarihHam = route[2] || "Tarih Yok";
+            const routeOwner = route[3] || "";
+
+            let tarihStr = tarihHam;
+            if (tarihHam !== "Tarih Yok") {
+                try { tarihStr = new Date(tarihHam).toLocaleString('tr-TR'); } catch (e) {}
+            }
+
+            const tr = document.createElement("tr");
+            tr.setAttribute("data-username", routeOwner.toLowerCase());
+            tr.setAttribute("data-search", (plaka + " " + session).toLowerCase());
+
+            tr.innerHTML = `
+                <td style="font-weight: bold;">${indexCounter}. Rota</td>
+                <td><span style="background: #e2e8f0; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-weight: 600;">${plaka}</span></td>
+                <td>${tarihStr}</td>
+                ${userRole.toUpperCase() === 'ADMIN' ? `<td style="color: #4A6CF7; font-weight: 600;">${routeOwner}</td>` : ''}
+                <td style="font-family: monospace; font-size: 12px; color: #64748b;">${session}</td>
+                <td style="text-align: center;">
+                    <button class="action-btn" onclick="showRouteOnMainMap('${session}')">🗺️ Haritada Göster</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+            indexCounter++;
+        });
+    }
+
+    function filterHistoryTable() {
+        const searchText = document.getElementById("table-search").value.toLowerCase();
+        const selectedUser = document.getElementById("table-user-filter") ? document.getElementById("table-user-filter").value.toLowerCase() : "all";
+        const rows = document.querySelectorAll("#history-table-body tr");
+
+        rows.forEach(row => {
+            const matchesSearch = row.getAttribute("data-search").includes(searchText);
+            const matchesUser = (selectedUser === "all" || row.getAttribute("data-username") === selectedUser);
+            row.style.display = (matchesSearch && matchesUser) ? "table-row" : "none";
+        });
+    }
+
+    function showRouteOnMainMap(sessionId) {
+        document.getElementById("route-select").value = sessionId;
+        switchView('map-view');
+        loadRouteFromServer();
+    }
+
+    window.onload = async () => {
+        await fetchSystemCost(); // Güncel birim fiyatı veritabanından al
         loadUsersToFilter();
-        loadRoutesToDropdown();
+        await loadRoutesToDropdown();
+
+        const redirectSession = sessionStorage.getItem("selected_route_session");
+        if (redirectSession) {
+            document.getElementById("route-select").value = redirectSession;
+            sessionStorage.removeItem("selected_route_session");
+        }
+
         loadRouteFromServer();
     };
 
-    // --- SÜRÜKLE & BIRAK VE DOSYA YÜKLEME ---
+    // DOSYA YÜKLEME SÜRÜKLE BIRAK
     const dropZone = document.getElementById("drop-zone");
     const fileInput = document.getElementById("file-input");
     const statusMsg = document.getElementById("status-msg");
@@ -374,13 +634,11 @@
     dropZone.addEventListener("click", () => fileInput.click());
     dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drag-over"); });
     dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
-
     dropZone.addEventListener("drop", (e) => {
         e.preventDefault();
         dropZone.classList.remove("drag-over");
         if (e.dataTransfer.files.length > 0) uploadFile(e.dataTransfer.files[0]);
     });
-
     fileInput.addEventListener("change", () => {
         if (fileInput.files.length > 0) uploadFile(fileInput.files[0]);
     });
@@ -402,7 +660,6 @@
             if (response.ok) {
                 statusMsg.style.color = "#48bb78";
                 statusMsg.innerText = "Başarıyla yüklendi!";
-
                 setTimeout(() => {
                     loadRoutesToDropdown();
                     loadRouteFromServer();
@@ -417,7 +674,7 @@
         }
     }
 
-    // --- ADMIN: YENİ KULLANICI EKLEME ---
+    // ADMIN KULLANICI EKLEME
     async function createNewUser() {
         const username = document.getElementById("new-username").value.trim();
         const password = document.getElementById("new-password").value.trim();
@@ -431,21 +688,11 @@
             return;
         }
 
-        adminStatus.style.color = "#cbd5e1";
-        adminStatus.innerText = "Kullanıcı oluşturuluyor...";
-
         try {
             const response = await fetch('/api/admin/users', {
                 method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    username: username,
-                    password: password,
-                    role: role
-                })
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password, role })
             });
 
             if (response.ok) {
@@ -453,19 +700,64 @@
                 adminStatus.innerText = "Kullanıcı başarıyla oluşturuldu!";
                 document.getElementById("new-username").value = "";
                 document.getElementById("new-password").value = "";
-                loadUsersToFilter(); // Admin ise filtre listesini de dinamik güncelle
-            } else if (response.status === 403) {
-                adminStatus.style.color = "#f56565";
-                adminStatus.innerText = "Hata: Yetkiniz yetersiz!";
+                loadUsersToFilter();
             } else {
                 adminStatus.style.color = "#f56565";
-                adminStatus.innerText = "Kullanıcı oluşturulamadı.";
+                adminStatus.innerText = "Hata oluştu!";
             }
         } catch (error) {
             adminStatus.style.color = "#f56565";
             adminStatus.innerText = "Bağlantı hatası!";
         }
     }
+    // Global İndirim Değişkenleri
+    let activeDiscountPercent = 0; // %0 varsayılan indirim
+    let appliedCouponCode = "";
+
+    // Kupon Kodunu Backend'den Doğrulama ve Uygulama Fonksiyonu
+    async function applyCouponCode() {
+        const codeInput = document.getElementById("input-coupon-code").value.trim();
+        const msgElem = document.getElementById("coupon-applied-msg");
+
+        if (!codeInput) {
+            msgElem.style.color = "#f56565";
+            msgElem.innerText = "Lütfen bir kod girin!";
+            activeDiscountPercent = 0;
+            appliedCouponCode = "";
+            loadRouteFromServer(); // Haritadaki tutarı orijinaline döndür
+            return;
+        }
+
+        try {
+            const token = localStorage.getItem("jwt_token");
+            const res = await fetch('/api/settings/coupons/validate?code=' + encodeURIComponent(codeInput), {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (res.ok) {
+                const couponData = await res.json();
+                activeDiscountPercent = couponData.discountPercent;
+                appliedCouponCode = couponData.code;
+
+                msgElem.style.color = "#48bb78";
+                msgElem.innerText = `✓ %${activeDiscountPercent} İndirim Uygulandı! (${appliedCouponCode})`;
+
+                // Harita Maliyetini Yeniden Hesaplat
+                loadRouteFromServer();
+            } else {
+                const errText = await res.text();
+                msgElem.style.color = "#f56565";
+                msgElem.innerText = "✗ " + (errText || "Geçersiz kupon!");
+                activeDiscountPercent = 0;
+                appliedCouponCode = "";
+                loadRouteFromServer();
+            }
+        } catch (e) {
+            msgElem.style.color = "#f56565";
+            msgElem.innerText = "Bağlantı hatası!";
+        }
+    }
+
 </script>
 </body>
 </html>

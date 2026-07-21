@@ -15,6 +15,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
+import java.util.Map;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -302,9 +303,13 @@ public class VehicleController {
         }
     }
     @PostMapping("/upload")
-    public ResponseEntity<?> uploadFile(@RequestParam("file") MultipartFile file) {
-        if (file.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("<h3>Kayıt Başarısız: Dosya seçilmedi!</h3><a href='/'>Geri Dön</a>");
+    public ResponseEntity<?> uploadFile(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "couponCode", required = false) String couponCode) {
+
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("message", "Kayıt Başarısız: Dosya seçilmedi!"));
         }
 
         try {
@@ -313,12 +318,19 @@ public class VehicleController {
 
             User currentUser = userRepository.findByUsername(currentUsername)
                     .orElseThrow(() -> new RuntimeException("Giriş yapan kullanıcı bulunamadı!"));
-            int count = fileService.processAndSaveFile(file, currentUser);
 
-            return ResponseEntity.ok("<h3>Başarıyla Kaydedildi!</h3><p>Toplam " + count + " adet araç bilgisi veritabanına eklendi.</p><a href='/'>Geri Dön</a>");
+            // FileService'e kupon kodunu da parametre olarak gönderiyoruz
+            int count = fileService.processAndSaveFile(file, currentUser, couponCode);
+
+            return ResponseEntity.ok(Map.of(
+                    "message", "Başarıyla Kaydedildi!",
+                    "savedCount", count,
+                    "appliedCoupon", couponCode != null ? couponCode : "Yok"
+            ));
+
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("<h3>Kayıt Başarısız!</h3><p>Hata Detayı: " + e.getMessage() + "</p><a href='/'>Geri Dön</a>");
+                    .body(Map.of("message", "Kayıt Başarısız! Hata Detayı: " + e.getMessage()));
         }
     }
 }

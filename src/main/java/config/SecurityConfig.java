@@ -8,6 +8,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.http.HttpMethod;
 
 @Configuration
 @EnableWebSecurity
@@ -38,6 +39,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/coordinates").hasAnyRole("ADMIN", "EMPLOYEE") // Harita verileri
                         .requestMatchers("/api/koordinatlar", "/api/rotalar").authenticated()
+                        .requestMatchers("/api/settings/cost").authenticated() // Fiyatı herkes okuyabilir (hesaplama için)
+                        .requestMatchers(HttpMethod.POST, "/api/settings/cost").hasRole("ADMIN") // Fiyatı sadece ADMIN güncelleyebilir
+                        .requestMatchers("/api/settings/cost", "/api/settings/coupons/validate").authenticated() // Kullanıcılar kupon doğrulayabilir
                         .anyRequest().authenticated()
                 );
         http.addFilterBefore(new JwtFilter(jwtUtil), UsernamePasswordAuthenticationFilter.class);

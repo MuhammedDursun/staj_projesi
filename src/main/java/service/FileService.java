@@ -1,28 +1,45 @@
 package service;
 
-import model.VehicleData;
+import model.DiscountCoupon;
 import model.User;
+import model.VehicleData;
+import repository.DiscountCouponRepository;
 import repository.VehicleRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
-
 @Service
 public class FileService {
 
     private final VehicleRepository vehicleRepository;
+    private final DiscountCouponRepository couponRepository;
 
-    public FileService(VehicleRepository vehicleRepository) {
+    public FileService(VehicleRepository vehicleRepository, DiscountCouponRepository couponRepository) {
         this.vehicleRepository = vehicleRepository;
+        this.couponRepository = couponRepository;
     }
 
-    public int processAndSaveFile(MultipartFile file, User user) throws Exception {
+    @Transactional
+    public int processAndSaveFile(MultipartFile file, User user, String couponCode) throws Exception {
         int savedCount = 0;
         String sessionId = UUID.randomUUID().toString();
+
+        // 🎟️ Eğer kupon girildiyse veritabanında kullanım sayısını 1 artır
+        if (couponCode != null && !couponCode.trim().isEmpty()) {
+            couponRepository.findByCode(couponCode.toUpperCase().trim()).ifPresent(coupon -> {
+                if (coupon.getUsedCount() < coupon.getUsageLimit()) {
+                    coupon.setUsedCount(coupon.getUsedCount() + 1);
+                    couponRepository.save(coupon);
+                }
+            });
+        }
+
         try (BufferedReader br = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
             String satir;
 
